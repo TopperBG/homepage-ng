@@ -1,5 +1,4 @@
-> [!NOTE]
-> **homepage-ng** is a personal fork of [gethomepage/homepage](https://github.com/gethomepage/homepage) (Apache-2.0).
+> **Fork notice:** **homepage-ng** is a personal fork of [gethomepage/homepage](https://github.com/gethomepage/homepage) (Apache-2.0).
 > It adds a Docker deployment with Caddy in front (HTTP Basic Auth and a header-stripping proxy for sites that refuse to be framed).
 > See [deploy/README.md](deploy/README.md). Image: `ghcr.io/topperbg/homepage-ng`.
 > All credit for Homepage itself goes to the upstream project and its contributors.
