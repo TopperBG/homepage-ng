@@ -52,3 +52,8 @@ site*/
 
 # venv
 .venv/
+
+# homepage-ng deployment: local secrets and configs
+deploy/.env
+deploy/config/*
+!deploy/config/services.yaml.example

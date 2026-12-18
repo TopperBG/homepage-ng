@@ -1,0 +1,77 @@
+# homepage-ng edge proxy
+#
+# :80          -> Homepage, protected by HTTP Basic Auth
+# :8081-:8089  -> sites that refuse to be framed (X-Frame-Options / CSP frame-ancestors).
+#                 Caddy strips those headers so the Homepage iframe widget can show them.
+#
+# TLS is expected to be terminated by the existing reverse proxy in front of this one.
+
+{
+	auto_https off
+	admin off
+}
+
+# --- Snippets ---------------------------------------------------------------
+
+# Basic Auth for the dashboard. On success, set a session cookie. Cookies are
+# shared by every port of the same host, so the iframe ports accept it and the
+# browser does not prompt again inside each iframe.
+(dashboard_auth) {
+	route {
+		basic_auth {
+			{$BASIC_AUTH_USER} {$BASIC_AUTH_HASH}
+		}
+		header Set-Cookie "hng_session={$SESSION_TOKEN}; Path=/; Max-Age=2592000; HttpOnly; SameSite=Lax"
+	}
+}
+
+# Auth for the iframe ports: a valid session cookie, or else Basic Auth.
+(frame_auth) {
+	@no_session not header_regexp Cookie `(^|;\s*)hng_session={$SESSION_TOKEN}(;|$)`
+	basic_auth @no_session {
+		{$BASIC_AUTH_USER} {$BASIC_AUTH_HASH}
+	}
+}
+
+# Use inside reverse_proxy: drop the headers that forbid framing.
+(frameable) {
+	header_up Host {upstream_hostport}
+	header_down -X-Frame-Options
+	header_down -Content-Security-Policy
+	header_down -Content-Security-Policy-Report-Only
+}
+
+# --- Dashboard --------------------------------------------------------------
+
+:80 {
+	# Container healthchecks and uptime monitors stay unauthenticated
+	handle /api/healthcheck {
+		reverse_proxy homepage:3000
+	}
+	handle {
+		import dashboard_auth
+		reverse_proxy homepage:3000
+	}
+}
+
+# --- Frameable sites: one port per site -------------------------------------
+# Copy a block, pick a free port in 8081-8089 (published in compose.yaml),
+# and point the iframe widget at http(s)://<your-host>:<port>/
+
+:8081 {
+	import frame_auth
+	reverse_proxy http://192.168.1.10:3001 {
+		import frameable
+	}
+}
+
+# HTTPS backend with a self-signed certificate:
+# :8082 {
+# 	import frame_auth
+# 	reverse_proxy https://192.168.1.20:8443 {
+# 		import frameable
+# 		transport http {
+# 			tls_insecure_skip_verify
+# 		}
+# 	}
+# }

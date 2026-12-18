@@ -1,0 +1,14 @@
+# Example: show a site that normally refuses to be framed.
+# Caddy port 8081 proxies it and strips X-Frame-Options / CSP (see ../Caddyfile).
+- Monitoring:
+    - Grafana:
+        icon: grafana.png
+        href: https://grafana.example.com
+        description: Dashboards
+        widget:
+          type: iframe
+          name: grafana
+          # Same hostname as the dashboard, so the session cookie is sent.
+          # Use https:// if the dashboard itself is served over https.
+          src: https://home.example.com:8081/
+          classes: h-96

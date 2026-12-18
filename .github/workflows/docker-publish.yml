@@ -1,21 +1,16 @@
 name: Docker CI
 
+# Images are built only on demand:
+# - publishing a GitHub release (tag vX.Y.Z) -> :vX.Y.Z, :vX.Y, :vX, :latest
+# - "Run workflow" by hand on a branch     -> :<branch>, e.g. :dev
 on:
-  schedule:
-    - cron: '20 0 * * *'
-  push:
-    branches:
-      - main
-      - feature/**
-      - fix/**
-      - dev
-    tags: [ 'v*.*.*' ]
-  pull_request:
-    branches: [ "dev" ]
-  merge_group:
+  release:
+    types: [ published ]
+  workflow_dispatch:
 
 env:
-  IMAGE_NAME: ${{ github.repository }}
+  # GHCR image names must be lowercase
+  IMAGE_NAME: topperbg/homepage-ng
 
 permissions: {}
 
@@ -24,7 +19,7 @@ jobs:
 
   build:
     name: Docker Build & Push
-    if: github.repository == 'gethomepage/homepage'
+    if: github.repository == 'TopperBG/homepage-ng'
     runs-on: ubuntu-22.04
     permissions:
       contents: read
@@ -39,11 +34,9 @@ jobs:
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6
         with:
           images: |
-            ${{ env.IMAGE_NAME }}
             ghcr.io/${{ env.IMAGE_NAME }}
           tags: |
             # Default tags
-            type=schedule,pattern=nightly
             type=ref,event=branch
             type=ref,event=tag
             # Versioning tags
@@ -83,20 +76,12 @@ jobs:
           NEXT_PUBLIC_REVISION="${{ fromJSON(steps.meta.outputs.json).labels['org.opencontainers.image.revision'] }}" \
           pnpm run build
 
-      - name: Log into registry ${{ env.REGISTRY }}
-        if: github.event_name != 'pull_request'
+      - name: Log into GHCR
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Login to Docker Hub
-        if: github.event_name != 'pull_request'
-        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
-        with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
 
       - name: Setup QEMU
         uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
@@ -109,7 +94,7 @@ jobs:
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         with:
           context: .
-          push: ${{ github.event_name != 'pull_request' }}
+          push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           build-args: |
